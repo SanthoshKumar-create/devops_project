@@ -1,15 +1,22 @@
+
 pipeline {
     agent any
-    options { timestamps(); disableConcurrentBuilds() }
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
 
     environment {
-        IMAGE_NAME = 'YOUR_DOCKERHUB_USERNAME/python-devops-app'
+        IMAGE_NAME = 'santhoshkumar262005/python-devops-app'
         K8S_NAMESPACE = 'default'
+        KUBECONFIG = '/var/lib/jenkins/.kube/config'
     }
 
     stages {
         stage('Checkout') {
-            steps { checkout scm }
+            steps {
+                checkout scm
+            }
         }
 
         stage('Install Dependencies and Test') {
@@ -51,28 +58,31 @@ pipeline {
 
         stage('Deploy to Kubernetes') {
             steps {
-                withCredentials([file(
-                    credentialsId: 'eks-kubeconfig',
-                    variable: 'KUBECONFIG_FILE'
-                )]) {
-                    sh '''
-                        export KUBECONFIG="$KUBECONFIG_FILE"
-                        kubectl apply -n "$K8S_NAMESPACE" -f k8s/configmap.yaml
-                        kubectl apply -n "$K8S_NAMESPACE" -f k8s/deployment.yaml
-                        kubectl apply -n "$K8S_NAMESPACE" -f k8s/service.yaml
-                        kubectl set image deployment/python-app python-app="$IMAGE_NAME:$IMAGE_TAG" -n "$K8S_NAMESPACE"
-                        kubectl rollout status deployment/python-app -n "$K8S_NAMESPACE" --timeout=180s
-                        kubectl rollout status deployment/nginx -n "$K8S_NAMESPACE" --timeout=180s
-                        kubectl get pods,svc -n "$K8S_NAMESPACE"
-                    '''
-                }
+                sh '''
+                    kubectl apply -n "$K8S_NAMESPACE" -f k8s/configmap.yaml
+                    kubectl apply -n "$K8S_NAMESPACE" -f k8s/deployment.yaml
+                    kubectl apply -n "$K8S_NAMESPACE" -f k8s/service.yaml
+
+                    kubectl set image deployment/python-app python-app="$IMAGE_NAME:$IMAGE_TAG" -n "$K8S_NAMESPACE"
+
+                    kubectl rollout status deployment/python-app -n "$K8S_NAMESPACE" --timeout=180s
+                    kubectl rollout status deployment/nginx -n "$K8S_NAMESPACE" --timeout=180s
+
+                    kubectl get pods,svc -n "$K8S_NAMESPACE"
+                '''
             }
         }
     }
 
     post {
-        success { echo 'CI/CD pipeline completed successfully!' }
-        failure { echo 'Pipeline failed. Check the stage logs above.' }
-        always { sh 'docker image prune -f || true' }
+        success {
+            echo 'CI/CD pipeline completed successfully!'
+        }
+        failure {
+            echo 'Pipeline failed. Check the stage logs above.'
+        }
+        always {
+            sh 'docker image prune -f || true'
+        }
     }
 }
