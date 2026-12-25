@@ -1,23 +1,12 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: python-app
-spec:
-  type: ClusterIP
-  selector: {app: python-app}
-  ports:
-    - name: http
-      port: 5000
-      targetPort: 5000
----
-apiVersion: v1
-kind: Service
-metadata:
   name: nginx
 spec:
-  type: LoadBalancer
-  selector: {app: nginx}
+  type: NodePort
+  selector:
+    app: nginx
   ports:
-    - name: http
-      port: 80
+    - port: 80
       targetPort: 80
+      nodePort: 30080
